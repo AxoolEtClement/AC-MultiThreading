@@ -1,0 +1,105 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Application">
+      <UniqueIdentifier>{73647190-06C2-44B4-AE1D-CCF536873AD6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Simulation">
+      <UniqueIdentifier>{D8939E24-0E64-456E-B263-C444796023B8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Rendu">
+      <UniqueIdentifier>{F94453F4-E78F-49B7-9438-53560C5A8C46}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common">
+      <UniqueIdentifier>{1BB7ADA6-359D-4534-9973-44CE9E4C27D7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Rendu\BodyRenderer.cpp">
+      <Filter>Rendu</Filter>
+    </ClCompile>
+    <ClCompile Include="Simulation\CollisionDetector.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="Simulation\ContactSolver.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Main.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="Simulation\MaterialLibrary.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\PhysicsBench.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\PhysicsTest.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\PhysicsWindow.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="Simulation\PhysicsWorld.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Rendu\BodyRenderer.h">
+      <Filter>Rendu</Filter>
+    </ClInclude>
+    <ClInclude Include="Simulation\CollisionDetector.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="Simulation\ContactSolver.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="Simulation\MaterialLibrary.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\PhysicsAppSettings.h">
+      <Filter>Application</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\PhysicsBench.h">
+      <Filter>Application</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\PhysicsTest.h">
+      <Filter>Application</Filter>
+    </ClInclude>
+    <ClInclude Include="Simulation\PhysicsTypes.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\PhysicsWindow.h">
+      <Filter>Application</Filter>
+    </ClInclude>
+    <ClInclude Include="Simulation\PhysicsWorld.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\BenchReport.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\HardwareInfo.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\BuildMode.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\LaunchMenu.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\Profiler.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\ScreenCapture.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\SfmlHud.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\TraceRecorder.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\UniformGrid.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
