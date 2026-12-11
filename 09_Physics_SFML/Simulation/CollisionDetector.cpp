@@ -29,12 +29,21 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 		const int _cellX = grid.CellX(grid.CellOf(_index));
 		const int _cellY = grid.CellY(grid.CellOf(_index));
 
-		for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
+		const int _minY = max(_cellY - 1, 0);
+		const int _minX = max(_cellX - 1, 0);
+
+		const int _maxY = min(_cellY + 1, grid.GetRowCount() - 1);
+		const int _maxX = min(_cellX + 1, grid.GetColumnCount() - 1);
+
+		for (int _y = _minY; _y <= _maxY; ++_y)
 		{
-			for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
+			for (int _x = _minX; _x <= _maxX; ++_x)
 			{
 				const int _cell = grid.CellAt(_x, _y);
-				for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+				const int _cellStart = grid.CellBegin(_cell);
+				const int _cellEnd = grid.CellEnd(_cell);
+
+				for (int _slot = _cellStart; _slot < _cellEnd; ++_slot)
 				{
 					const int _other = grid.ItemAt(_slot);
 					if (_other >= _firstMoving && _other <= _index)
@@ -45,7 +54,7 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 					const float _reach = _body.radius + _otherBody.radius;
 					if (abs(_body.position.x - _otherBody.position.x) < _reach && abs(_body.position.y - _otherBody.position.y) < _reach)
 					{
-						pairs.push_back({ _index, _other }); // Un seul vector pour toutes les paires
+						pairs.push_back({ .a = _index, .b = _other }); // Un seul vector pour toutes les paires
 					}
 				}
 			}
