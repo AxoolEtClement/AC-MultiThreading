@@ -2,12 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 namespace
 {
-	float Dot(const sf::Vector2f _a, const sf::Vector2f _b)
+	[[nodiscard]] float Dot(const sf::Vector2f& _a, const sf::Vector2f& _b) noexcept
 	{
-		return _a.x * _b.x + _a.y * _b.y;
+		return _a.dot(_b);
 	}
 }
 
@@ -20,11 +21,22 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 		_contact.tangent = sf::Vector2f(-_contact.normal.y, _contact.normal.x);
 	}
 	
+	constexpr size_t _threadCount = 4;
+	const size_t _count = _contacts.size();
+
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
-		for (Contact& _contact : _contacts)
+		std::vector<std::jthread> _threads;
+		_threads.reserve(_threadCount);
+		for (size_t i = 0; i < _threadCount; ++i)
 		{
-			SolveContact(_contact, _bodies);
+			const size_t _start = i * _count / _threadCount;
+			const size_t _end = (i + 1) * _count / _threadCount;
+			_threads.emplace_back([this, &_contacts, &_bodies, _start, _end]()
+			{
+				for (size_t j = _start; j < _end; ++j)
+					SolveContact(_contacts[j], _bodies);
+			});
 		}
 	}
 	
