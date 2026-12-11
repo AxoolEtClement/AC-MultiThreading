@@ -13,6 +13,13 @@ namespace
 
 void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations) const
 {
+	
+	for (Contact& _contact : _contacts)
+	{
+		_contact.friction = sqrt(_bodies[_contact.a].material->friction * _bodies[_contact.b].material->friction);
+		_contact.tangent = sf::Vector2f(-_contact.normal.y, _contact.normal.x);
+	}
+	
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
 		for (Contact& _contact : _contacts)
@@ -20,14 +27,13 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 			SolveContact(_contact, _bodies);
 		}
 	}
+	
 }
 
-void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
+inline void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 {
 	Body& _a = _bodies[_contact.a];
 	Body& _b = _bodies[_contact.b];
-	const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-	const shared_ptr<const Material> _materialB = _b.material;
 
 	/* Impulsion normale : cumulée et jamais négative (un contact pousse, il ne tire pas) */
 	const float _normalSpeed = Dot(_b.velocity - _a.velocity, _contact.normal);
@@ -38,13 +44,11 @@ void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
 	_b.velocity += _normalImpulse * _b.inverseMass;
 
 	/* Frottement : limité par l'impulsion normale (loi de Coulomb), coefficient moyen des deux matériaux */
-	const float _friction = sqrt(_materialA->friction * _materialB->friction);
-	const sf::Vector2f _tangent(-_contact.normal.y, _contact.normal.x);
-	const float _tangentSpeed = Dot(_b.velocity - _a.velocity, _tangent);
-	const float _maxFriction = _friction * _contact.normalImpulse;
+	const float _tangentSpeed = Dot(_b.velocity - _a.velocity, _contact.tangent);
+	const float _maxFriction = _contact.friction * _contact.normalImpulse;
 	const float _oldTangent = _contact.tangentImpulse;
 	_contact.tangentImpulse = clamp(_oldTangent - _contact.normalMass * _tangentSpeed, -_maxFriction, _maxFriction);
-	const sf::Vector2f _tangentImpulse = _tangent * (_contact.tangentImpulse - _oldTangent);
+	const sf::Vector2f _tangentImpulse = _contact.tangent * (_contact.tangentImpulse - _oldTangent);
 	_a.velocity -= _tangentImpulse * _a.inverseMass;
 	_b.velocity += _tangentImpulse * _b.inverseMass;
 }
