@@ -52,6 +52,7 @@ struct Contact
 	float tangentImpulse = 0.0f;
 	float friction = 0.0f;
 	sf::Vector2f tangent;
+    int color = 0;
 };
 
 struct MouseInput
