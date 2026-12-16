@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Common/ThreadPool.h"
+
 namespace
 {
 	float Dot(const sf::Vector2f _a, const sf::Vector2f _b)
@@ -17,49 +19,63 @@ CollisionDetector::CollisionDetector(const PhysicsSettings& _settings)
 	grid.Configure(settings.worldWidth, settings.worldHeight, 2.0f * max(settings.maxRadius, settings.pegRadius));
 }
 
-void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving)
+void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool)
 {
 	grid.Build(static_cast<int>(_bodies.size()), [&_bodies](const int _index) { return _bodies[_index].position; });
-
-	/* Chaque corps mobile contre les corps des 9 cellules autour */
 	pairs.clear();
-	for (int _index = _firstMoving; _index < static_cast<int>(_bodies.size()); ++_index)
+	constexpr int _batchSize = 256;
+	const int _batchCount = (_bodies.size() - _firstMoving + _batchSize - 1) / _batchSize;
+	multithreadedPairs.clear();
+
+	multithreadedPairs.resize(_batchCount);
+	const std::function<void(int, int, int)> _task = [&](int _batchIndex, int _begin, int _end)
 	{
-		const Body& _body = _bodies[_index];
-		const int _cellX = grid.CellX(grid.CellOf(_index));
-		const int _cellY = grid.CellY(grid.CellOf(_index));
-
-		const int _minY = max(_cellY - 1, 0);
-		const int _minX = max(_cellX - 1, 0);
-
-		const int _maxY = min(_cellY + 1, grid.GetRowCount() - 1);
-		const int _maxX = min(_cellX + 1, grid.GetColumnCount() - 1);
-
-		for (int _y = _minY; _y <= _maxY; ++_y)
+		std::vector<Pair> _localPairs;
+		const int _beginOffset = _begin + _firstMoving;
+		const int _endOffset = _end + _firstMoving;
+		for (int _index = _beginOffset; _index < _endOffset; ++_index)
 		{
-			for (int _x = _minX; _x <= _maxX; ++_x)
-			{
-				const int _cell = grid.CellAt(_x, _y);
-				const int _cellStart = grid.CellBegin(_cell);
-				const int _cellEnd = grid.CellEnd(_cell);
+			const Body& _body = _bodies[_index];
+			const int _cellX = grid.CellX(grid.CellOf(_index));
+			const int _cellY = grid.CellY(grid.CellOf(_index));
 
-				for (int _slot = _cellStart; _slot < _cellEnd; ++_slot)
+			const int _minY = max(_cellY - 1, 0);
+			const int _minX = max(_cellX - 1, 0);
+
+			const int _maxY = min(_cellY + 1, grid.GetRowCount() - 1);
+			const int _maxX = min(_cellX + 1, grid.GetColumnCount() - 1);
+
+			for (int _y = _minY; _y <= _maxY; ++_y)
+			{
+				for (int _x = _minX; _x <= _maxX; ++_x)
 				{
-					const int _other = grid.ItemAt(_slot);
-					if (_other >= _firstMoving && _other <= _index)
+					const int _cell = grid.CellAt(_x, _y);
+					const int _cellStart = grid.CellBegin(_cell);
+					const int _cellEnd = grid.CellEnd(_cell);
+					for (int _slot = _cellStart; _slot < _cellEnd; ++_slot)
 					{
-						continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
-					}
-					const Body& _otherBody = _bodies[_other];
-					const float _reach = _body.radius + _otherBody.radius;
-					if (abs(_body.position.x - _otherBody.position.x) < _reach && abs(_body.position.y - _otherBody.position.y) < _reach)
-					{
-						pairs.push_back({ .a = _index, .b = _other }); // Un seul vector pour toutes les paires
+						const int _other = grid.ItemAt(_slot);
+						if (_other >= _firstMoving && _other <= _index)
+						{
+							continue; // Deux corps mobiles : chaque paire une seule fois. Contre un picot : toujours
+						}
+						const Body& _otherBody = _bodies[_other];
+						const float _reach = _body.radius + _otherBody.radius;
+						if (abs(_body.position.x - _otherBody.position.x) < _reach && abs(_body.position.y - _otherBody.position.y) < _reach)
+						{
+							_localPairs.push_back({ _index, _other });
+						}
 					}
 				}
 			}
 		}
-	}
+		multithreadedPairs[_batchIndex] = std::move(_localPairs);
+	};
+
+	_threadPool.ParallelFor(_bodies.size() - _firstMoving, 256, _task);
+
+	for (auto & multithreadedPair : multithreadedPairs)
+		pairs.insert(pairs.end(), multithreadedPair.begin(), multithreadedPair.end());
 }
 
 void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime)
@@ -77,8 +93,8 @@ void CollisionDetector::NarrowPhase(const vector<Body>& _bodies, const float _su
 			continue; // Boîtes qui se touchent, cercles qui ne se touchent pas
 		}
 
-		const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-		const shared_ptr<const Material> _materialB = _b.material;
+		const Material* _materialA = _a.material.get(); // On garde les matériaux vivants pendant le calcul
+		const Material* _materialB = _b.material.get();
 		const float _restitution = max(_materialA->restitution, _materialB->restitution);
 
 		const float _distance = sqrt(_distanceSquared);
