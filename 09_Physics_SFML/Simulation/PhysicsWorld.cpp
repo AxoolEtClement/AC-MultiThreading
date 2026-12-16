@@ -75,12 +75,8 @@ void PhysicsWorld::AddBalls(const int _count)
 
 void PhysicsWorld::SetThreading(const bool _multithreaded, const int _threadCount)
 {
-    multithreaded = _multithreaded;
-    threadCount = _threadCount;
-
-    const int _wanted = multithreaded ? threadCount : 0;
-    if (pool->GetThreadCount() != _wanted)
-        pool = make_unique<ThreadPool>(_wanted);
+	multithreaded = _multithreaded;
+	threadCount = _threadCount;
 }
 
 string PhysicsWorld::GetModeLabel() const
@@ -108,7 +104,7 @@ void PhysicsWorld::Step(const float _deltaTime, const MouseInput& _mouse, FrameP
 		}
 		{
 			StageScope _scope(_profile, "Broad phase");
-			detector.BroadPhase(bodies, pegCount);
+			detector.BroadPhase(bodies, pegCount, *pool);
 		}
 		{
 			StageScope _scope(_profile, "Narrow phase");

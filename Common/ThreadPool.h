@@ -30,7 +30,7 @@ public:
 	{
 		for (int _index = 0; _index < _threadCount; ++_index)
 		{
-			workers.emplace_back([this](stop_token _stopToken) { WorkerLoop(_stopToken); });
+			workers.emplace_back([this](const stop_token& _stopToken) { WorkerLoop(_stopToken); });
 		}
 	}
 
@@ -70,7 +70,7 @@ public:
 
 		{
 			lock_guard<mutex> _guard(tasksMutex);
-			tasks.push(move(_task));
+			tasks.push(std::move(_task));
 			++pendingTasks;
 		}
 		taskAvailable.notify_one();
@@ -109,7 +109,7 @@ public:
 	}
 
 private:
-	void WorkerLoop(stop_token _stopToken)
+	void WorkerLoop(const stop_token& _stopToken)
 	{
 		while (true)
 		{
@@ -121,7 +121,7 @@ private:
 				{
 					return; // Arrêt demandé et file vide
 				}
-				_task = move(tasks.front());
+				_task = std::move(tasks.front());
 				tasks.pop();
 			}
 
