@@ -50,6 +50,9 @@ struct Contact
 	float bias = 0.0f;           // Vitesse de séparation visée (rebond + correction de pénétration)
 	float normalImpulse = 0.0f;  // Cumul des passes du solveur
 	float tangentImpulse = 0.0f;
+	float friction = 0.0f;
+	sf::Vector2f tangent;
+    int color = 0;
 };
 
 struct MouseInput
