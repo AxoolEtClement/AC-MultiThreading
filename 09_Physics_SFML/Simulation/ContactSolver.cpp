@@ -41,7 +41,7 @@ void ContactSolver::Prepare(vector<Contact>& _contacts, const vector<Body>& _bod
 		++_counts[_contact.color];
 	}
 
-	constexpr size_t _minParallel = 128;
+	constexpr size_t _minParallel = 1024;
 	size_t _offsets[65] = {};
 	size_t _end = 0;
 	segments.clear();
@@ -88,7 +88,7 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 			}
 		}
 	};
-
+	
 	const int _threads = pool.GetThreadCount();
 	if (_threads < 2)
 	{
