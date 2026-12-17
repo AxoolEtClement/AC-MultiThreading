@@ -27,5 +27,5 @@ struct PhysicsAppSettings
 	int benchCount = 20'000;
 	int benchWarmupFrames = 30; // Les premières frames chauffent les caches et le pool : on ne les compte pas
 	int benchMeasuredFrames = 120;
-	vector<int> benchThreadCounts = { 1, 2, 4, 8 };
+	vector<int> benchThreadCounts = { 1, 2, 4, 8, 16 };
 };

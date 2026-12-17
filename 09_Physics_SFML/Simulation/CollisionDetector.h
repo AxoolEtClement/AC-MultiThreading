@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "Common/ThreadPool.h"
 #include "Common/UniformGrid.h"
 #include "Simulation/PhysicsTypes.h"
 
@@ -18,7 +19,7 @@ public:
 	explicit CollisionDetector(const PhysicsSettings& _settings);
 
 	/* _firstMoving : les corps d'avant sont fixes (les picots) et ne cherchent pas de paires eux-mêmes */
-	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving);
+	void BroadPhase(const vector<Body>& _bodies, const int _firstMoving, ThreadPool& _threadPool);
 	void NarrowPhase(const vector<Body>& _bodies, const float _subDeltaTime);
 
 	vector<Contact>& GetContacts()
@@ -34,6 +35,7 @@ public:
 private:
 	const PhysicsSettings& settings;
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
+	std::vector<std::vector<Pair>> multithreadedPairs;
 	vector<Pair> pairs;
 	vector<Contact> contacts;
 };

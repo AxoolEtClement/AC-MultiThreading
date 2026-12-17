@@ -1,50 +1,118 @@
 #include "Simulation/ContactSolver.h"
 
 #include <algorithm>
+#include <barrier>
 #include <cmath>
+#include <iostream>
 
 namespace
 {
-	float Dot(const sf::Vector2f _a, const sf::Vector2f _b)
+	[[nodiscard]] float Dot(const sf::Vector2f& _a, const sf::Vector2f& _b) noexcept
 	{
-		return _a.x * _b.x + _a.y * _b.y;
+		return _a.dot(_b);
 	}
 }
 
-void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations) const
+void ContactSolver::Prepare(vector<Contact>& _contacts, const vector<Body>& _bodies)
 {
+	solverBodies.resize(_bodies.size());
+	for (size_t _i = 0; _i < _bodies.size(); ++_i)
+		solverBodies[_i] = { _bodies[_i].velocity, _bodies[_i].inverseMass };
+
+	usedColors.assign(_bodies.size(), 0);
+	size_t _counts[65] = {};
+	for (Contact& _contact : _contacts)
+	{
+		const Body& _a = _bodies[_contact.a];
+		const Body& _b = _bodies[_contact.b];
+		_contact.friction = sqrt(_a.material->friction * _b.material->friction);
+		_contact.tangent = sf::Vector2f(-_contact.normal.y, _contact.normal.x);
+
+		uint64_t _mask = 0;
+		if (_a.inverseMass > 0.0f) _mask |= usedColors[_contact.a];
+		if (_b.inverseMass > 0.0f) _mask |= usedColors[_contact.b];
+
+		_contact.color = countr_one(_mask); // 64 = débordement
+		if (_contact.color < 64)
+		{
+			usedColors[_contact.a] |= 1ull << _contact.color;
+			usedColors[_contact.b] |= 1ull << _contact.color;
+		}
+		++_counts[_contact.color];
+	}
+
+	constexpr size_t _minParallel = 1024;
+	size_t _offsets[65] = {};
+	size_t _end = 0;
+	segments.clear();
+	for (int _color = 0; _color <= 64; ++_color)
+	{
+		_offsets[_color] = _end;
+		if (_counts[_color] == 0) continue;
+
+		const size_t _begin = _end;
+		_end += _counts[_color];
+		const bool _parallel = _color < 64 && _counts[_color] >= _minParallel;
+
+		if (!_parallel && !segments.empty() && !segments.back().parallel)
+			segments.back().end = _end;
+		else
+			segments.push_back({ _begin, _end, _parallel });
+	}
+
+	sortedContacts.resize(_contacts.size());
+	for (const Contact& _contact : _contacts)
+		sortedContacts[_offsets[_contact.color]++] = _contact;
+	_contacts.swap(sortedContacts);
+}
+
+void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, const int _iterations, ThreadPool& pool)
+{
+	Prepare(_contacts, _bodies);
+
 	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
-		for (Contact& _contact : _contacts)
+		for (const Segment& _segment : segments)
 		{
-			SolveContact(_contact, _bodies);
+			auto _solveRange = [&](int, const int _begin, const int _end)
+			{
+				for (int _i = _begin; _i < _end; ++_i)
+					SolveContact(_contacts[_segment.begin + _i], solverBodies.data());
+			};
+
+			const int _count = static_cast<int>(_segment.end - _segment.begin);
+			if (_segment.parallel)
+				pool.ParallelFor(_count, 1024, _solveRange);
+			else
+				_solveRange(0, 0, _count);
 		}
 	}
+	
+
+	for (size_t _i = 0; _i < _bodies.size(); ++_i)
+		_bodies[_i].velocity = solverBodies[_i].velocity;
 }
 
-void ContactSolver::SolveContact(Contact& _contact, vector<Body>& _bodies) const
+void ContactSolver::SolveContact(Contact& _contact, SolverBody* _bodies)
 {
-	Body& _a = _bodies[_contact.a];
-	Body& _b = _bodies[_contact.b];
-	const shared_ptr<const Material> _materialA = _a.material; // On garde les matériaux vivants pendant le calcul
-	const shared_ptr<const Material> _materialB = _b.material;
+	SolverBody& _a = _bodies[_contact.a];
+	SolverBody& _b = _bodies[_contact.b];
+	sf::Vector2f _va = _a.velocity;
+	sf::Vector2f _vb = _b.velocity;
 
-	/* Impulsion normale : cumulée et jamais négative (un contact pousse, il ne tire pas) */
-	const float _normalSpeed = Dot(_b.velocity - _a.velocity, _contact.normal);
 	const float _oldNormal = _contact.normalImpulse;
-	_contact.normalImpulse = max(0.0f, _oldNormal + _contact.normalMass * (_contact.bias - _normalSpeed));
+	_contact.normalImpulse = max(0.0f, _oldNormal + _contact.normalMass * (_contact.bias - Dot(_vb - _va, _contact.normal)));
 	const sf::Vector2f _normalImpulse = _contact.normal * (_contact.normalImpulse - _oldNormal);
-	_a.velocity -= _normalImpulse * _a.inverseMass; // On écrit dans a ET dans b
-	_b.velocity += _normalImpulse * _b.inverseMass;
+	_va -= _normalImpulse * _a.inverseMass;
+	_vb += _normalImpulse * _b.inverseMass;
 
-	/* Frottement : limité par l'impulsion normale (loi de Coulomb), coefficient moyen des deux matériaux */
-	const float _friction = sqrt(_materialA->friction * _materialB->friction);
-	const sf::Vector2f _tangent(-_contact.normal.y, _contact.normal.x);
-	const float _tangentSpeed = Dot(_b.velocity - _a.velocity, _tangent);
-	const float _maxFriction = _friction * _contact.normalImpulse;
+	const float _maxFriction = _contact.friction * _contact.normalImpulse;
 	const float _oldTangent = _contact.tangentImpulse;
-	_contact.tangentImpulse = clamp(_oldTangent - _contact.normalMass * _tangentSpeed, -_maxFriction, _maxFriction);
-	const sf::Vector2f _tangentImpulse = _tangent * (_contact.tangentImpulse - _oldTangent);
-	_a.velocity -= _tangentImpulse * _a.inverseMass;
-	_b.velocity += _tangentImpulse * _b.inverseMass;
+	_contact.tangentImpulse = clamp(_oldTangent - _contact.normalMass * Dot(_vb - _va, _contact.tangent), -_maxFriction, _maxFriction);
+	const sf::Vector2f _tangentImpulse = _contact.tangent * (_contact.tangentImpulse - _oldTangent);
+	_va -= _tangentImpulse * _a.inverseMass;
+	_vb += _tangentImpulse * _b.inverseMass;
+
+	if (_a.inverseMass > 0.0f) _a.velocity = _va;
+	if (_b.inverseMass > 0.0f) _b.velocity = _vb;
 }

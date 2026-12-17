@@ -10,6 +10,7 @@
 #include "Simulation/ContactSolver.h"
 #include "Simulation/MaterialLibrary.h"
 #include "Simulation/PhysicsTypes.h"
+#include "Common/ThreadPool.h"
 
 using namespace std;
 
@@ -79,4 +80,5 @@ private:
 
 	bool multithreaded = false;
 	int threadCount = 1;
+	unique_ptr<ThreadPool> pool = make_unique<ThreadPool>(0);
 };
