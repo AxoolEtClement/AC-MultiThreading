@@ -93,7 +93,7 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 		_bodies[_i].velocity = solverBodies[_i].velocity;
 }
 
-void ContactSolver::SolveContact(Contact& _contact, SolverBody* _bodies)
+inline void ContactSolver::SolveContact(Contact& _contact, SolverBody* _bodies)
 {
 	SolverBody& _a = _bodies[_contact.a];
 	SolverBody& _b = _bodies[_contact.b];
