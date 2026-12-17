@@ -55,7 +55,7 @@ void ContactSolver::Prepare(vector<Contact>& _contacts, const vector<Body>& _bod
 		const bool _parallel = _color < 64 && _counts[_color] >= _minParallel;
 
 		if (!_parallel && !segments.empty() && !segments.back().parallel)
-			segments.back().end = _end; // Fusion : une barrière de moins
+			segments.back().end = _end;
 		else
 			segments.push_back({ _begin, _end, _parallel });
 	}
@@ -70,37 +70,24 @@ void ContactSolver::Solve(vector<Contact>& _contacts, vector<Body>& _bodies, con
 {
 	Prepare(_contacts, _bodies);
 
-	auto _work = [&](const size_t _thread, const size_t _total, barrier<>* _sync)
+	for (int _iteration = 0; _iteration < _iterations; ++_iteration)
 	{
-		for (int _iteration = 0; _iteration < _iterations; ++_iteration)
+		for (const Segment& _segment : segments)
 		{
-			for (const Segment& _segment : segments)
+			auto _solveRange = [&](int, const int _begin, const int _end)
 			{
-				if (_segment.parallel || _thread == 0)
-				{
-					const size_t _count = _segment.end - _segment.begin;
-					const size_t _first = _segment.parallel ? _segment.begin + _count * _thread / _total : _segment.begin;
-					const size_t _last = _segment.parallel ? _segment.begin + _count * (_thread + 1) / _total : _segment.end;
-					for (size_t _i = _first; _i < _last; ++_i)
-						SolveContact(_contacts[_i], solverBodies.data());
-				}
-				if (_sync) _sync->arrive_and_wait();
-			}
+				for (int _i = _begin; _i < _end; ++_i)
+					SolveContact(_contacts[_segment.begin + _i], solverBodies.data());
+			};
+
+			const int _count = static_cast<int>(_segment.end - _segment.begin);
+			if (_segment.parallel)
+				pool.ParallelFor(_count, 1024, _solveRange);
+			else
+				_solveRange(0, 0, _count);
 		}
-	};
+	}
 	
-	const int _threads = pool.GetThreadCount();
-	if (_threads < 2)
-	{
-		_work(0, 1, nullptr);
-	}
-	else
-	{
-		barrier<> _barrier(_threads);
-		for (int _thread = 0; _thread < _threads; ++_thread)
-			pool.Submit([&, _thread]() { _work(_thread, _threads, &_barrier); });
-		pool.WaitIdle();
-	}
 
 	for (size_t _i = 0; _i < _bodies.size(); ++_i)
 		_bodies[_i].velocity = solverBodies[_i].velocity;
