@@ -36,6 +36,6 @@ private:
 	const PhysicsSettings& settings;
 	UniformGrid grid; // Taille de cellule = diamètre du plus gros corps : deux corps en contact sont dans des cellules voisines
 	std::vector<std::vector<Pair>> multithreadedPairs;
-	vector<Pair> pairs;
+	//vector<Pair> pairs;
 	vector<Contact> contacts;
 };
