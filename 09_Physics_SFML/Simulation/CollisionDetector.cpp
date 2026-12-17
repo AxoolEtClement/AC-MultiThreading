@@ -25,12 +25,12 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 	pairs.clear();
 	constexpr int _batchSize = 256;
 	const int _batchCount = (_bodies.size() - _firstMoving + _batchSize - 1) / _batchSize;
-	multithreadedPairs.clear();
+	for (auto& vector : multithreadedPairs)
+		vector.clear();
 
 	multithreadedPairs.resize(_batchCount);
 	const std::function<void(int, int, int)> _task = [&](int _batchIndex, int _begin, int _end)
 	{
-		std::vector<Pair> _localPairs;
 		const int _beginOffset = _begin + _firstMoving;
 		const int _endOffset = _end + _firstMoving;
 		for (int _index = _beginOffset; _index < _endOffset; ++_index)
@@ -63,13 +63,12 @@ void CollisionDetector::BroadPhase(const vector<Body>& _bodies, const int _first
 						const float _reach = _body.radius + _otherBody.radius;
 						if (abs(_body.position.x - _otherBody.position.x) < _reach && abs(_body.position.y - _otherBody.position.y) < _reach)
 						{
-							_localPairs.push_back({ _index, _other });
+							multithreadedPairs[_batchIndex].push_back({ .a = _index, .b = _other });
 						}
 					}
 				}
 			}
 		}
-		multithreadedPairs[_batchIndex] = std::move(_localPairs);
 	};
 
 	_threadPool.ParallelFor(_bodies.size() - _firstMoving, 256, _task);
